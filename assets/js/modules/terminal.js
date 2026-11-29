@@ -1,405 +1,67 @@
-// Terminal logic (moved from script.js)
-(function () {
-    const terminalIcon = document.querySelector('[data-id="terminal"]');
-    const terminalModal = document.getElementById('terminalModal');
-    const terminalOutput = document.getElementById('terminalOutput');
-    const closeTerminal = document.getElementById('closeTerminal');
-    const secretMessage = "Bin's secret VGhlIHBhc3N3b3JkIHRvIHRoZSByZWN5Y2xlIGJpbiBpcyBSR0Y0ZUhsUFUzdDBhR2x6WDJselgyMTVYMkpwYm4wPQ==";
-    let terminalUser = 'daxxyOS';
-    let terminalPrompt = () => `${terminalUser}@daxxyOS:~$ `;
-    let terminalInputValue = '';
-    let terminalCursorPos = 0;
-    let waitingForRootPassword = false;
-    let passwordInputValue = '';
-    let passwordInputActive = false;
-    let terminalHistory = [];
-    let terminalHistoryIndex = -1;
-
-    function addToHistory(cmd) {
-        if (!cmd) return;
-        terminalHistory.push(cmd);
-        if (terminalHistory.length > 200) terminalHistory.shift();
-        terminalHistoryIndex = terminalHistory.length;
-        updateHistoryUI();
-    }
-    function updateHistoryUI() {
-        if (!terminalModal) return;
-        const existing = terminalModal.querySelector('.terminal-history');
-        if (existing) existing.remove();
-    }
-    setTimeout(updateHistoryUI, 0);
-    if (terminalModal) terminalModal.tabIndex = 0;
-
-    function escapeHtml(s) {
-        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;').replace(/\'/g, '&#039;');
-    }
-
-    function updateInputDisplay() {
-        if (!terminalOutput) return;
-        const inputSpan = terminalOutput.querySelector('.terminal-prompt-line:last-child #terminalInputSpan');
-        if (!inputSpan) return;
-        const val = terminalInputValue || '';
-        const pos = Math.max(0, Math.min(terminalCursorPos, val.length));
-        const before = escapeHtml(val.slice(0, pos));
-        const after = escapeHtml(val.slice(pos));
-        inputSpan.innerHTML = before + '<span class="inline-caret" aria-hidden="true"></span>' + after;
-    }
-
-    function printTerminal(text, isCmd = false) {
-        if (!terminalOutput) return null;
-        const div = document.createElement('div');
-        div.textContent = text;
-        if (isCmd) div.style.color = '#00ea65';
-        if (!isCmd) {
-            div.style.cursor = 'pointer';
-            div.title = 'Click to copy';
-            div.addEventListener('click', function () {
-                navigator.clipboard.writeText(text).then(() => {
-                    const prev = div.textContent;
-                    div.textContent = 'Copied to clipboard!';
-                    setTimeout(() => { div.textContent = prev; }, 1200);
-                }).catch(() => { });
-            });
-        }
-        if (text === secretMessage) {
-            div.title = 'Click to copy password';
-            div.addEventListener('click', function () {
-                navigator.clipboard.writeText('VGhlIHBhc3N3b3JkIHRvIHRoZSByZWN5Y2xlIGJpbiBpcyBSR0Y0ZUhsUFUzdDBhR2x6WDJselgyMTVYMkpwYm4wPQ==').then(() => {
-                    const prev = div.textContent;
-                    div.textContent = 'Copied to clipboard!';
-                    setTimeout(() => { div.textContent = prev; }, 1200);
-                });
-            });
-        }
-        terminalOutput.appendChild(div);
-        terminalOutput.scrollTop = terminalOutput.scrollHeight;
-        return div;
-    }
-
-    function handleTerminalCmd(cmd) {
-        const trimmed = cmd.trim();
-        const lastPromptLine = terminalOutput.querySelector('.terminal-prompt-line:last-child');
-        if (lastPromptLine) lastPromptLine.innerHTML = `<span style='font-weight:bold;'>${terminalPrompt()}</span>${trimmed}`;
-        if (waitingForRootPassword) {
-            if (trimmed === 'root') {
-                terminalUser = 'root';
-                printTerminal('Switched to root user.');
-            } else {
-                printTerminal('Wrong password, try again.');
-            }
-            waitingForRootPassword = false;
-            renderTerminalPrompt();
-            return;
-        }
-        if (!trimmed) { renderTerminalPrompt(); return; }
-
-        if (trimmed === 'history') {
-            if (!terminalHistory.length) printTerminal('No history.');
-            else terminalHistory.forEach((h, idx) => printTerminal(`${idx + 1}  ${h}`));
-            renderTerminalPrompt();
-            return;
-        }
-        if (trimmed === 'history -c') {
-            terminalHistory = [];
-            terminalHistoryIndex = -1;
-            updateHistoryUI();
-            printTerminal('History cleared.');
-            renderTerminalPrompt();
-            return;
-        }
-
-        printTerminal(terminalPrompt() + trimmed, true);
-        const echoDecodeMatch = trimmed.match(/^echo\s+"([^"]+)"\s*\|\s*base64\s*-d$/);
-        if (echoDecodeMatch) {
-            try {
-                const decoded = atob(echoDecodeMatch[1]);
-                const outDiv = printTerminal(decoded);
-                navigator.clipboard.writeText(decoded).then(() => {
-                    outDiv.textContent = decoded + ' (Copied to clipboard!)';
-                    setTimeout(() => { outDiv.textContent = decoded; }, 1200);
-                }).catch(() => { });
-            } catch { printTerminal('Invalid base64 string.'); }
-            renderTerminalPrompt();
-            return;
-        }
-        const echoEncodeMatch = trimmed.match(/^echo\s+"([^"]+)"\s*\|\s*base64\s*-e$/);
-        if (echoEncodeMatch) {
-            try {
-                const encoded = btoa(echoEncodeMatch[1]);
-                const outDiv = printTerminal(encoded);
-                navigator.clipboard.writeText(encoded).then(() => {
-                    outDiv.textContent = encoded + ' (Copied to clipboard!)';
-                    setTimeout(() => { outDiv.textContent = encoded; }, 1200);
-                }).catch(() => { });
-            } catch { printTerminal('Unable to encode string.'); }
-            renderTerminalPrompt();
-            return;
-        }
-        if (trimmed === 'man' || trimmed === 'help') {
-            printTerminal('Available commands:');
-            printTerminal('ls                - List files');
-            printTerminal('whoami            - Show current user');
-            printTerminal('root              - Switch to root user (requires password)');
-            printTerminal('sudo su           - Switch to root user (requires password)');
-            printTerminal('sudo -l           - Switch to root user (requires password)');
-            printTerminal('echo "..." | base64 -d   - Decode base64 string');
-            printTerminal('echo "..." | base64 -e   - Encode string to base64');
-            printTerminal('clear             - Clear terminal');
-            printTerminal('exit/logout       - Close or logout terminal');
-            renderTerminalPrompt();
-            return;
-        }
-
-        if (terminalUser === 'daxxyOS') {
-            if (trimmed === 'ls') { }
-            else if (trimmed === 'sudo -l' || trimmed === 'sudo su' || trimmed === 'sudo su -' || trimmed === 'root') {
-                printTerminal('Password for root:');
-                waitingForRootPassword = true;
-                return renderTerminalPrompt();
-            } else if (trimmed === 'whoami') printTerminal('daxxyOS');
-            else if (trimmed === 'exit' || trimmed === 'logout') {
-                if (terminalModal) terminalModal.setAttribute('aria-hidden', 'true');
-                if (terminalModal) terminalModal.style.display = 'none';
-            } else if (trimmed === 'clear') terminalOutput.innerHTML = '';
-            else printTerminal('Command not found: ' + trimmed);
-        } else if (terminalUser === 'root') {
-            if (trimmed === 'ls') { }
-            else if (trimmed === 'ls -la') printTerminal('secret.txt');
-            else if (trimmed === 'cat secret.txt') printTerminal(secretMessage);
-            else if (trimmed === 'clear') terminalOutput.innerHTML = '';
-            else if (trimmed === 'whoami') printTerminal('root');
-            else if (trimmed === 'exit' || trimmed === 'logout') terminalUser = 'daxxyOS';
-            else printTerminal('Command not found: ' + trimmed);
-        }
-        renderTerminalPrompt();
-    }
-
-    function renderTerminalPrompt() {
-        if (!terminalOutput) return;
-        const promptDiv = document.createElement('div');
-        promptDiv.className = 'terminal-prompt-line';
-        if (waitingForRootPassword) {
-            promptDiv.innerHTML = `<span style="font-weight:bold;">Password for root:</span><span id="terminalInputSpan"></span>`;
-            passwordInputActive = true;
-        } else {
-            promptDiv.innerHTML = `<span style="font-weight:bold;">${terminalPrompt()}</span><span id="terminalInputSpan"></span>`;
-            passwordInputActive = false;
-        }
-        terminalOutput.appendChild(promptDiv);
-        terminalOutput.scrollTop = terminalOutput.scrollHeight;
-        terminalCursorPos = terminalInputValue.length;
-        updateInputDisplay();
-
-        if (window.innerWidth <= 640) {
-            let input = document.getElementById('terminalRealInput');
-            if (!input) {
-                input = document.createElement('input');
-                input.id = 'terminalRealInput';
-                input.className = 'terminal-input';
-                input.autocomplete = 'off';
-                input.style.marginTop = '8px';
-                input.style.width = '100%';
-                input.style.fontFamily = 'Share Tech Mono, monospace';
-                input.style.fontSize = '15px';
-                input.style.background = '#222';
-                input.style.color = '#00ea65';
-                input.style.borderRadius = '6px';
-                input.style.border = '1px solid #333';
-                input.addEventListener('keydown', function (e) {
-                    if (e.key === 'Enter') {
-                        if (input.value.trim()) addToHistory(input.value);
-                        handleTerminalCmd(input.value);
-                        input.value = '';
-                    }
-                });
-                terminalModal && terminalModal.appendChild(input);
-            }
-            input.type = passwordInputActive ? 'password' : 'text';
-            input.focus();
-        } else {
-            terminalModal && terminalModal.focus();
-        }
-    }
-
-    terminalModal && terminalModal.addEventListener('keydown', async function (e) {
-        if (terminalModal.getAttribute('aria-hidden') === 'true') return;
-        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-        e.preventDefault();
-        const inputSpan = terminalOutput.querySelector('.terminal-prompt-line:last-child #terminalInputSpan');
-        if (!inputSpan) return;
-        if (waitingForRootPassword) {
-            if (e.key === 'Enter') {
-                if (terminalInputValue.trim()) addToHistory(terminalInputValue);
-                handleTerminalCmd(terminalInputValue);
-                terminalInputValue = '';
-                passwordInputValue = '';
-                terminalCursorPos = 0;
-            } else if (e.key === 'Backspace') {
-                if (terminalCursorPos > 0) {
-                    passwordInputValue = passwordInputValue.slice(0, terminalCursorPos - 1) + passwordInputValue.slice(terminalCursorPos);
-                    terminalCursorPos--;
-                    terminalInputValue = passwordInputValue;
-                }
-            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
-                let pasteText = '';
-                try { pasteText = await navigator.clipboard.readText(); } catch { }
-                if (pasteText) {
-                    passwordInputValue = passwordInputValue.slice(0, terminalCursorPos) + pasteText + passwordInputValue.slice(terminalCursorPos);
-                    terminalCursorPos += pasteText.length;
-                    terminalInputValue = passwordInputValue;
-                }
-                updateInputDisplay();
-                return;
-            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
-                terminalInputValue = '';
-                passwordInputValue = '';
-                handleTerminalCmd('clear');
-                return;
-            } else if (e.key === 'ArrowLeft') {
-                if (terminalCursorPos > 0) terminalCursorPos--;
-            } else if (e.key === 'ArrowRight') {
-                if (terminalCursorPos < passwordInputValue.length) terminalCursorPos++;
-            } else if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
-                passwordInputValue = passwordInputValue.slice(0, terminalCursorPos) + e.key + passwordInputValue.slice(terminalCursorPos);
-                terminalCursorPos++;
-                terminalInputValue = passwordInputValue;
-            }
-            inputSpan.textContent = '•'.repeat(passwordInputValue.length);
-            return;
-        }
-
-        if (e.key === 'Enter') {
-            if (terminalInputValue.trim()) addToHistory(terminalInputValue);
-            handleTerminalCmd(terminalInputValue);
-            terminalInputValue = '';
-            terminalCursorPos = 0;
-            updateInputDisplay();
-            return;
-        }
-        if (e.key === 'Backspace') {
-            if (terminalCursorPos > 0) {
-                terminalInputValue = terminalInputValue.slice(0, terminalCursorPos - 1) + terminalInputValue.slice(terminalCursorPos);
-                terminalCursorPos--;
-            }
-            updateInputDisplay();
-            return;
-        }
-        if (e.key === 'ArrowUp') {
-            if (terminalHistory.length && terminalHistoryIndex > 0) {
-                terminalHistoryIndex--;
-                terminalInputValue = terminalHistory[terminalHistoryIndex] || '';
-                terminalCursorPos = terminalInputValue.length;
-                updateInputDisplay();
-            }
-            return;
-        }
-        if (e.key === 'ArrowDown') {
-            if (terminalHistory.length && terminalHistoryIndex < terminalHistory.length - 1) {
-                terminalHistoryIndex++;
-                terminalInputValue = terminalHistory[terminalHistoryIndex] || '';
-                terminalCursorPos = terminalInputValue.length;
-                updateInputDisplay();
-            } else if (terminalHistoryIndex === terminalHistory.length - 1) {
-                terminalHistoryIndex++;
-                terminalInputValue = '';
-                terminalCursorPos = 0;
-                updateInputDisplay();
-            }
-            return;
-        }
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
-            let pasteText = '';
-            try { pasteText = await navigator.clipboard.readText(); } catch { }
-            if (pasteText) {
-                terminalInputValue = terminalInputValue.slice(0, terminalCursorPos) + pasteText + terminalInputValue.slice(terminalCursorPos);
-                terminalCursorPos += pasteText.length;
-                updateInputDisplay();
-            }
-            return;
-        }
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
-            terminalInputValue = '';
-            handleTerminalCmd('clear');
-            return;
-        }
-        if (e.key === 'ArrowLeft') {
-            if (terminalCursorPos > 0) terminalCursorPos--;
-            updateInputDisplay();
-            return;
-        }
-        if (e.key === 'ArrowRight') {
-            if (terminalCursorPos < terminalInputValue.length) terminalCursorPos++;
-            updateInputDisplay();
-            return;
-        }
-        if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
-            terminalInputValue = terminalInputValue.slice(0, terminalCursorPos) + e.key + terminalInputValue.slice(terminalCursorPos);
-            terminalCursorPos++;
-            updateInputDisplay();
-        }
-    });
-
-    terminalModal && terminalModal.addEventListener('contextmenu', async function (e) {
-        e.preventDefault();
-        let pasteText = '';
-        try { pasteText = await navigator.clipboard.readText(); } catch { }
-        if (!pasteText) return;
-        const inputSpan = terminalOutput.querySelector('.terminal-prompt-line:last-child #terminalInputSpan');
-        if (!inputSpan) return;
-        if (waitingForRootPassword) {
-            passwordInputValue += pasteText;
-            terminalInputValue = passwordInputValue;
-            inputSpan.textContent = ''.repeat(passwordInputValue.length);
-        } else {
-            terminalInputValue += pasteText;
-            inputSpan.textContent = terminalInputValue;
-        }
-    });
-
-    terminalIcon?.addEventListener('dblclick', (e) => {
-        e.preventDefault();
-        if (terminalModal) terminalModal.setAttribute('aria-hidden', 'false');
-        if (terminalModal) terminalModal.style.display = 'block';
-        if (terminalOutput) terminalOutput.innerHTML = '';
-        terminalUser = 'daxxyOS';
-        terminalInputValue = '';
-        printTerminal('Welcome to DaxxyOS CTF Terminal! Type "man" for available commands.');
-        printTerminal('Try to switch to root user and explore further.');
-        renderTerminalPrompt();
-        setTimeout(() => { try { terminalModal && terminalModal.focus(); } catch (e) { } }, 0);
-    });
-    terminalIcon?.addEventListener('click', (e) => {
-        if (e.detail === 2) return;
-        if (terminalModal) terminalModal.setAttribute('aria-hidden', 'false');
-        if (terminalModal) terminalModal.style.display = 'block';
-        if (terminalOutput) terminalOutput.innerHTML = '';
-        terminalUser = 'daxxyOS';
-        terminalInputValue = '';
-        printTerminal('Welcome to DaxxyOS CTF Terminal! Type "man" for available commands.');
-        printTerminal('Tryto switch to root user and explore further.');
-        renderTerminalPrompt();
-        setTimeout(() => { try { terminalModal && terminalModal.focus(); } catch (e) { } }, 0);
-    });
-
-    function adjustTerminalContentSize() {
-        if (!terminalModal || !terminalOutput) return;
-        const bar = document.getElementById('terminalBar') || terminalModal.querySelector('.window-bar') || null;
-        const footer = terminalModal.querySelector('.window-footer') || null;
-        const modalStyles = getComputedStyle(terminalModal);
-        const padTop = parseInt(modalStyles.paddingTop || 0, 10) || 0;
-        const padBottom = parseInt(modalStyles.paddingBottom || 0, 10) || 0;
-        const headerH = bar ? (bar.offsetHeight || 0) : 40;
-        const footerH = footer ? (footer.offsetHeight || 0) : 8;
-        const innerH = terminalModal.clientHeight - headerH - footerH - padTop - padBottom - 16;
-        terminalOutput.style.maxHeight = Math.max(80, innerH) + 'px';
-        terminalOutput.style.overflow = 'auto';
-        terminalOutput.style.width = '100%';
-    }
-    window.adjustTerminalContentSize = adjustTerminalContentSize;
-
-    // close button handler (fix for cannot close terminal)
-    closeTerminal?.addEventListener('click', () => {
-        if (terminalModal) terminalModal.setAttribute('aria-hidden', 'true');
-        if (terminalModal) terminalModal.style.display = 'none';
-    });
+/* Simulated zsh: a read-only virtual filesystem, no OS or network execution. */
+(() => {
+'use strict';
+const $=s=>document.querySelector(s),log=$('#terminalLog'),output=$('#terminalOutput'),input=$('#terminalInput'),prompt=$('#terminalPrompt'),lab=window.CTFLab,creds=window.CTFCredentials;
+let user='daxxyOS',cwd='/Users/daxxyOS',password=false,history=[],firstEvent=1,index=0,draft='',busy=false,generation=0;
+const commands=['help','man','ls','cd','pwd','whoami','id','uname','hostname','date','uptime','env','root','sudo su','sudo -l','su','cat','head','tail','grep','find','tree','wc','sort','uniq','cut','file','stat','sha256sum','shasum','echo','base64','xxd','ps','netstat','ss','ifconfig','ip','missions','hint','submit','score','results','history','history -c','clear','exit','logout'];
+const home=()=>user==='root'?'/var/root':'/Users/daxxyOS';
+const shellPrompt=()=>`${user}@daxxyOS ${cwd===home()?'~':cwd.startsWith(home()+'/')?'~'+cwd.slice(home().length):cwd} ${user==='root'?'#':'%'}`;
+function scroll(){output.scrollTop=output.scrollHeight;}
+function print(text,kind=''){const line=document.createElement('div');line.className='line '+kind;line.textContent=String(text);log.append(line);while(log.children.length>600)log.firstChild.remove();scroll();}
+function render(){prompt.textContent=password?'Password:':shellPrompt();input.type=password?'password':'text';input.value='';$('#terminalTab').textContent=`${user} — zsh`;scroll();}
+function welcome(){print('DaxxyOS Incident Response Shell','success');print('Interactive zsh simulation · 5 missions / 1000 points','muted');print('Type missions for objectives, help for commands. All evidence is fictional and read-only.');print('');render();}
+function clear(){log.replaceChildren();scroll();}function decode(t){return new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(t.trim()),s=>s.charCodeAt(0)));}
+function resolve(p='.') {p=p==='~'?home():p.startsWith('~/')?home()+p.slice(1):p;const parts=[];for(const x of (p.startsWith('/')?p:cwd+'/'+p).split('/')){if(x==='..')parts.pop();else if(x&&x!=='.')parts.push(x);}return '/'+parts.join('/');}
+const allowed=p=>user==='root'||!(p==='/var/root'||p.startsWith('/var/root/'));
+const visibleFiles=()=>lab.paths().filter(allowed);const dirs=()=>[...lab.dirs()].filter(allowed);
+async function read(p){const path=resolve(p);if(!allowed(path)||!lab.paths().includes(path))throw Error(`${p}: No such file or directory`);const t=await lab.read(path);if(path==='/var/root/secret.txt')window.DaxxyOS.markStep(2);return t;}
+const words=s=>window.CTFHistory.lex(s).map(t=>t.value),pipeline=window.CTFHistory.pipeline;
+const help='AVAILABLE COMMANDS\nNavigation: ls [-la] [path], cd [path], pwd, tree [path], find [path] [-name pattern]\nIdentity: whoami, id, uname -a, hostname, date, uptime, env, sudo su, sudo -l, exit\nEvidence: cat, head [-n N], tail [-n N], grep [-invc] PATTERN [file], wc [-lwc], sort, uniq [-c], cut -d DELIM -f N\nAnalysis: file, stat, sha256sum, shasum -a 256, base64 [-d|-D], xxd, echo\nNetwork: ps, netstat, ss, ifconfig, ip addr (synthetic records only)\nCTF: missions, hint [1-8] (limited; deducts points), submit <flag> or submit <mission-id> <flag>, score, results\nSession: history, history -c, clear, man [command]\nHistory expansion: !!, !$, !^, !*, !n, !-n, !-n$, !n:2, !-n:1-3, !prefix, !?text?\nSingle quotes or a backslash escape literal !. See man history.\nPipes: cat file | grep FAILED | wc -l\nAll commands operate on the virtual workstation only.';
+const manuals={history:'history — list numbered events (latest 200). history -c — clear history. !! repeats the last event; !$, !^, !* select its last, first, or all arguments. !n selects event number n, !-n selects the nth previous event. Use !-n$ or !-n:$ for the last word; :0 for command, :1 for first argument, :2-3 for a range, :1* for remaining words. !prefix and !?text? search history. Expansion happens before execution; single quotes and escaped bangs stay literal. Passwords and submit commands are never stored.',ls:'ls [-la] [path] — list directory entries; -a includes dotfiles.',grep:'grep [-invc] PATTERN [file] — literal text matching; -i ignore case, -n line numbers, -v inverse, -c count.',find:'find [path] [-name pattern] — search visible files; * and ? wildcards.',hint:'hint [1-8] — reveal the next unused hint for an objective. Each new hint deducts points; exhausted or completed objectives do not deduct points. Use missions for free submission guidance.',submit:'submit <flag> or submit <auth|integrity|network|timeline> <flag> — verify an evidence flag.',base64:'echo "encoded" | base64 -d — decode; base64 without -d encodes.',sha256sum:'sha256sum <file> — SHA-256 of exact UTF-8 file contents.',cut:'cut -d DELIMITER -f N [file] — select one field.'};
+const network='Proto  Local Address       Foreign Address       State        Process\ntcp    192.0.2.10:51001    198.51.100.20:443      ESTABLISHED  browser\ntcp    192.0.2.10:51002    203.0.113.77:8443     SYN_SENT     backupd\ntcp    192.0.2.10:51003    203.0.113.15:22       CLOSED       diagnostics';
+const stream=new Set(['cat','head','tail','grep','wc','sort','uniq','cut','base64','xxd','echo','sha256sum','shasum']);
+async function execute(part,stdin,piped){const [cmd,...args]=words(part);const flags=args.filter(a=>a.startsWith('-')),pos=args.filter(a=>!a.startsWith('-'));const text=async(file)=>stdin!==undefined?stdin:file?read(file):'';if(piped&&!stream.has(cmd))throw Error(`${cmd}: unsupported in pipeline`);
+ switch(cmd){
+ case 'help':return help;case 'man':return args[0]?manuals[args[0]]|| (commands.includes(args[0])?help:`No manual entry for ${args[0]}`):help;
+ case 'root':case 'su':case 'sudo':if(cmd==='sudo'&&args[0]==='-l')return 'Simulated privileges: sudo su (password required).';if(cmd==='sudo'&&args[0]!=='su')throw Error('Only sudo su is supported');if(user==='root')return 'Already running as root.';password=true;return 'Authentication required for elevated access.';
+ case 'whoami':return user;case 'id':return user==='root'?'uid=0(root) gid=0(root) groups=0(root)':'uid=501(daxxyOS) gid=20(staff) groups=20(staff)';case 'pwd':return cwd;case 'uname':return 'DaxxyOS 2.3.0 (simulated)';case 'hostname':return 'daxxyOS';case 'date':return new Date().toISOString();case 'uptime':return 'Training workstation online · simulated session';case 'env':return `USER=${user}\nHOME=${home()}\nSHELL=/bin/zsh\nLAB_MODE=simulation`;
+ case 'cd':{const p=resolve(args[0]||home());if(!dirs().includes(p))throw Error(`${p}: No such directory`);cwd=p;return '';}
+ case 'ls':{const p=resolve(pos[0]||'.');if(visibleFiles().includes(p))return p.split('/').pop();if(!dirs().includes(p))throw Error(`${p}: No such directory`);const prefix=p==='/'?'/':p+'/';const names=[...new Set([...dirs(),...visibleFiles()].filter(x=>x.startsWith(prefix)&&x!==p).map(x=>x.slice(prefix.length).split('/')[0]))].filter(x=>x&&(flags.some(f=>f.includes('a'))||!x.startsWith('.'))).sort();return names.map(n=>flags.some(f=>f.includes('l'))?`${dirs().includes(prefix+n)?'dr-xr-xr-x':'-r--r--r--'}  ${n}`:n).join(flags.some(f=>f.includes('l'))?'\n':'    ');}
+ case 'tree':case 'find':{const p=resolve(args[0]&&!args[0].startsWith('-')?args[0]:'.');if(!dirs().includes(p))throw Error(`${p}: No such directory`);const prefix=p==='/'?'/':p+'/';let list=visibleFiles().filter(x=>x.startsWith(prefix)).sort();const pattern=args[args.indexOf('-name')+1];if(cmd==='find'&&args.includes('-name')&&pattern){const re=new RegExp('^'+pattern.replace(/[.+^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'.*').replace(/\?/g,'.')+'$');list=list.filter(x=>re.test(x.split('/').pop()));}return cmd==='tree'?[p,...list.map(x=>'  '+x.slice(prefix.length))].join('\n'):list.join('\n');}
+ case 'cat':return stdin!==undefined?stdin:(await Promise.all(args.map(read))).join('\n');
+ case 'head':case 'tail':{let n=10,i=0;if(args[0]==='-n'){n=Number(args[1]);i=2;}if(!Number.isInteger(n)||n<0||n>1000)throw Error('Invalid line count');const lines=(await text(args[i])).split('\n');return (cmd==='head'?lines.slice(0,n):n?lines.slice(-n):[]).join('\n');}
+ case 'grep':{const opts=flags.join(''),pattern=pos[0];if(pattern===undefined)throw Error('Usage: grep [-invc] PATTERN [file]');const needle=opts.includes('i')?pattern.toLowerCase():pattern;const matches=(await text(pos[1])).split('\n').map((s,i)=>({s,i})).filter(({s})=>((opts.includes('i')?s.toLowerCase():s).includes(needle))!==opts.includes('v'));return opts.includes('c')?String(matches.length):matches.map(({s,i})=>opts.includes('n')?`${i+1}:${s}`:s).join('\n');}
+ case 'wc':{const t=await text(pos[0]);return flags.includes('-l')?String(t?t.split('\n').length:0):flags.includes('-w')?String(t.trim()?t.trim().split(/\s+/).length:0):flags.includes('-c')?String(new TextEncoder().encode(t).length):`${t?t.split('\n').length:0} lines  ${t.trim()?t.trim().split(/\s+/).length:0} words  ${new TextEncoder().encode(t).length} bytes`;}
+ case 'sort':return (await text(pos[0])).split('\n').sort().join('\n');case 'uniq':{const arr=(await text(pos[0])).split('\n'),out=[];for(const s of arr){const last=out.at(-1);if(last&&last.s===s)last.n++;else out.push({s,n:1});}return out.map(x=>flags.includes('-c')?`${x.n} ${x.s}`:x.s).join('\n');}
+ case 'cut':{const d=args.indexOf('-d'),f=args.indexOf('-f'),n=Number(args[f+1]);if(d<0||f<0||!args[d+1]||!Number.isInteger(n)||n<1)throw Error('Usage: cut -d DELIM -f N [file]');const file=args.find((a,i)=>![d,d+1,f,f+1].includes(i));return (await text(file)).split('\n').map(s=>s.split(args[d+1])[n-1]||'').join('\n');}
+ case 'file':case 'stat':{const t=await read(args[0]);return cmd==='file'?`${args[0]}: UTF-8 text (virtual evidence)`:`File: ${resolve(args[0])}\nSize: ${new TextEncoder().encode(t).length} bytes\nAccess: read-only`;}
+ case 'sha256sum':case 'shasum':{if(cmd==='shasum'&&(args[0]!=='-a'||args[1]!=='256'))throw Error('Use shasum -a 256 FILE');const fs=cmd==='shasum'?args.slice(2):args;if(stdin!==undefined)return (await lab.sha256(stdin))+'  -';if(!fs.length)throw Error('Specify a file');return (await Promise.all(fs.map(async f=>(await lab.sha256(await read(f)))+'  '+f))).join('\n');}
+ case 'echo':return args.join(' ');case 'base64':{const t=await text(pos[0]);return flags.some(f=>['-d','-D','--decode'].includes(f))?decode(t):lab.encode(t);}case 'xxd':{const bytes=new TextEncoder().encode(await text(pos[0]));return Array.from({length:Math.ceil(bytes.length/16)},(_,i)=>`${(i*16).toString(16).padStart(8,'0')}: ${Array.from(bytes.slice(i*16,i*16+16),b=>b.toString(16).padStart(2,'0')).join(' ')}`).join('\n');}
+ case 'ps':return 'PID  USER    COMMAND\n101  analyst browser\n207  backup  backupd\n312  root    diagnostics';case 'netstat':case 'ss':return network;case 'ifconfig':case 'ip':return 'en0: 192.0.2.10/24 (fictional training interface)';
+ case 'missions':return lab.missions.map(m=>`${window.DaxxyOS.completed().includes(m.id)?'[DONE]':'[OPEN]'} ${m.id}. ${m.title} (${m.points} pts)${m.task?'\n    '+m.task:''}\n    ${m.guidance} Hints remaining: ${window.DaxxyOS.hintRemaining(m.id)}; cost: ${m.hintCost} pts each.`).join('\n');
+ case 'hint':if(args.length>1)throw Error('Usage: hint [1-8]');return window.DaxxyOS.requestHint(args.length?Number(args[0]):undefined);
+ case 'submit':{if(args.length>2)throw Error('Usage: submit <flag> or submit <mission-id> <flag>');const result=window.DaxxyOS.submitFlag(...args);if(!result.ok)throw Error(result.message);return result.message;}
+ case 'score':{const s=window.DaxxyOS.score();return `Score: ${s.net}/${s.total} points | Earned: ${s.earned} | Hint deductions: ${s.deductions} | Hints used: ${s.hints}`;}
+ case 'results':if(window.DaxxyOS.completed().length!==lab.missions.length)return 'Complete all objectives to view your final assessment.';window.DaxxyOS.showResults();return 'Final assessment opened.';
+ case 'history':if(args[0]==='-c'){history=[];firstEvent=1;index=0;return 'History cleared.';}return history.map((c,i)=>`${String(i+firstEvent).padStart(3)}  ${c}`).join('\n');case 'clear':clear();return '';case 'exit':case 'logout':if(user==='root'){user='daxxyOS';cwd=home();return 'Logged out of root session.';}window.DaxxyOS.closeWindow('terminal');return '';default:throw Error(`zsh: command not found: ${cmd}`);
+ }}
+async function handle(raw){
+  const session=generation;
+  if(password){print('Password:','muted');password=false;if(raw===creds.rootPassword){user='root';cwd=home();print('Switched to root user.','success');window.DaxxyOS.markStep(1);}else print('Authentication failed.','error');render();return;}
+  if(!raw.trim()){render();return;}if(raw.length>8192){print('Command too long.','error');render();return;}
+  try{
+    const expansion=window.CTFHistory.expand(raw.trim(),history,firstEvent),cmd=expansion.command;
+    if(cmd.length>8192)throw Error('Expanded command too long.');
+    const parts=pipeline(cmd), sensitive=parts.some(p=>words(p)[0]==='submit');
+    const display=sensitive?'submit [flag hidden]':cmd;
+    if(expansion.changed)print(display,'muted');
+    if(!sensitive){history.push(cmd);if(history.length>200){history.shift();firstEvent++;}}
+    index=history.length;draft='';print(`${shellPrompt()} ${display}`,'command');
+    let result;for(const part of parts)result=await execute(part,result,parts.length>1);if(session===generation&&result)print(result);
+  }catch(e){if(session===generation)print(e.message,'error');}
+  if(session===generation)render();
+}
+$('#terminalForm').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;busy=true;const session=generation;try{await handle(input.value);}finally{if(session===generation){busy=false;if(!$('#terminalModal').hidden&&!$('#resultsModal').classList.contains('focused'))input.focus();}}});
+input.addEventListener('keydown',e=>{if(busy)return;if(e.key==='ArrowUp'||e.key==='ArrowDown'){if(password)return;e.preventDefault();if(index===history.length)draft=input.value;index=Math.max(0,Math.min(history.length,index+(e.key==='ArrowUp'?-1:1)));input.value=index===history.length?draft:history[index];input.setSelectionRange(input.value.length,input.value.length);}else if(e.key==='Tab'&&!password){e.preventDefault();const val=input.value;const split=val.lastIndexOf(' ');let matches;if(split<0)matches=commands.filter(c=>c.startsWith(val)&&val.length);else{const prefix=val.slice(split+1),base=prefix.slice(0,prefix.lastIndexOf('/')+1);const parent=resolve(base||'.');const entries=[...dirs(),...visibleFiles()].filter(p=>p!=='/'&&p.slice(0,p.lastIndexOf('/'))===(parent==='/'?'':parent)).map(p=>base+p.split('/').pop()+(dirs().includes(p)?'/':''));matches=entries.filter(p=>p.startsWith(prefix)).map(p=>val.slice(0,split+1)+p);}if(matches.length===1)input.value=matches[0];else if(matches.length)print(matches.join('    '),'muted');}else if(e.ctrlKey&&e.key.toLowerCase()==='l'){e.preventDefault();clear();}else if(e.ctrlKey&&e.key.toLowerCase()==='c'&&!window.getSelection()?.toString()){e.preventDefault();print(password?'^C':`${shellPrompt()} ${input.value}^C`,'muted');password=false;render();}});
+output.addEventListener('click',e=>{if(e.target===output||e.target===log||e.target===prompt)input.focus();});window.DaxxyTerminal={focus:()=>{input.focus();scroll();},endSession:()=>{generation++;busy=false;user='daxxyOS';cwd=home();password=false;history=[];firstEvent=1;index=0;draft='';clear();welcome();}};welcome();
 })();
