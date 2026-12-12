@@ -1,4 +1,4 @@
-# DaxxyOS 2.3.0 | Operation Recovery
+# DaxxyOS 2.4.0 | Operation Recovery
 
 A macOS-inspired desktop with Windows-style desktop interactions and an interactive CTF recovery mission. The lab is built in HTML, CSS and JavaScript and runs entirely in the browser. No external backend, package installation or build pipeline is needed to host it.
 
@@ -14,11 +14,13 @@ Open `http://127.0.0.1:8000`. You can specify a different port with `python serv
 
 ## Challenge
 
-Five linked incident-response missions with eight objectives and 1,000 total points. The original root login, double Base64 clue, Recycle Bin unlock and twelve portfolio shortcuts are preserved. Evidence flags can be validated with `submit <flag>` (automatic mission detection), `submit <mission-id> <flag>`, or the objective form in Mission Control. Points are awarded only once. Mission Control and `missions` show progress and free submission guidance; `hint` targets the first incomplete objective and `hint <number>` targets a specific objective.
+Seven linked training missions with eleven objectives and 1,400 total points. The original root login, double Base64 clue, Recycle Bin unlock and twelve portfolio shortcuts are preserved. Evidence flags can be validated with `submit <flag>` (automatic mission detection), `submit <mission-id> <flag>`, or the objective form in Mission Control. Points are awarded only once. Mission Control and `missions` show progress and free submission guidance; `hint` targets the first incomplete objective and `hint <number>` targets a specific displayed objective. Existing saved objective IDs are preserved; objective numbers in the UI and terminal now follow the new order.
 
 | Mission | Points | Skill |
 | --- | ---: | --- |
 | Operation Recovery | 300 | Simulated elevation, enumeration, encoding and recovery |
+| Profile investigation (`profile`) | 100 | Find the externally placed public profile flag |
+| Web and email security (`sqli`, `phishing`) | 300 | Local unsafe-query simulation and phishing recognition |
 | Authentication forensics (`auth`) | 150 | Correlate failed and successful logins |
 | File integrity (`integrity`) | 200 | Verify SHA-256 evidence hashes |
 | Network analysis (`network`) | 150 | Correlate connection and firewall records |
@@ -26,7 +28,7 @@ Five linked incident-response missions with eight objectives and 1,000 total poi
 
 ## Configure credentials, flags and desktop links
 
-Edit **`assets/js/credentials.js`** directly and commit it to your repository. This file is intentionally public and is not ignored by Git. It contains `rootPassword`, `recycleBinPassword`, and the four mission flags. The original double-Base64 recovery clue, evidence files, integrity manifest and flag validation all derive from these values, so you do not need to update them separately. Keep flag values free of spaces and shell quote/pipe characters. Reset the CTF session after changing credentials to clear previously completed objectives.
+Edit **`assets/js/credentials.js`** directly and commit it to your repository. This file is intentionally public and is not ignored by Git. It contains `rootPassword`, `recycleBinPassword`, and the seven mission flags. The original double-Base64 recovery clue, evidence files, integrity manifest and flag validation all derive from these values, so you do not need to update them separately. Keep flag values free of spaces and shell quote/pipe characters. Reset the CTF session after changing credentials to clear previously completed objectives.
 
 The `links` array in the same file is the single source of truth for all portfolio shortcuts. To add one, copy an existing entry and use a unique, stable `id`. For example:
 
@@ -44,7 +46,22 @@ Place the icon in `assets/icons/` and commit both files. Supported local formats
 
 Do not put real credentials or secrets in this file. Every visitor can inspect it on a static site. Use only fictional CTF values.
 
+## New challenges
+
+After restoring the original desktop shortcuts, players search the linked public profiles for `DaxxyOS{profile_trace_discovered}`. **Place this exact flag on one public profile yourself.** The site validates the flag but does not publish it to your external profiles. Change the `profile` flag in `assets/js/credentials.js` if you prefer another value.
+
+Clever Browse is a fictional browser in the dock, with Brave-inspired browser chrome, a Gmail-inspired mail workspace, and a live display-only legacy-query preview. The login supports two fixed examples from the legacy-login lesson and a fictional account clue in the virtual filesystem. These are scripted local UI outcomes, not actual SQL execution or authentication bypass. The live query preview displays the fictional inputs inline, masks passwords, and dims the comment suffix for the preset comment example. It does not parse or execute SQL; real applications should use parameterized queries. No database or external navigation is involved. The administrator username displays the existing SQLi training flag. Inspect all three messages, then use Mark as spam on the suspicious one. A correct classification moves the message to Spam, reveals the flag inside its body, and displays a congratulatory toast in the browser's bottom-right corner. Logout clears the local mail session without resetting mission progress.
+
 ## Terminal reference
+
+### Flag redaction
+
+- `flagredact THM` masks the contents of `THM{example}` as `THM{███████}` in existing and future terminal output; `flagredact DaxxyOS` adds another prefix. Prefix matching is case-sensitive.
+- `flagredact THM --reveal` restores that prefix. `flagredact --all` masks every matching prefix, and `flagredact --all --reveal` restores all retained lines. `flagredact flag` targets the literal lowercase `flag` prefix. The command is now named `flagredact` (formerly `redact`).
+- Matches ASCII alphanumeric/underscore prefixes (dots and hyphens allowed after the first character), with a nonempty, single-line brace-delimited value. One block per Unicode code point; flag length remains visible. Multiple flags per line are supported.
+- This is a display filter, not a security boundary: files, pipeline data and flag validation are unchanged. The setting lasts until reveal or page reload. Cleared or evicted terminal lines cannot be restored.
+- The standalone `tools/flagredact.sh` filters files or stdin: `flagredact THM walkthrough.md`, `cat walkthrough.md | flagredact --all`. `--reveal` passes through original input, which must be supplied again. It cannot rewrite real terminal scrollback. Redirection to a new file creates a shareable redacted copy; never redirect to the original input file.
+
 
 - Navigation: `ls -la`, `cd`, `pwd`, `find`, `tree`
 - Identity: `whoami`, `id`, `uname`, `hostname`, `date`, `uptime`, `env`, `sudo -l`, `sudo su`, `exit`
@@ -69,11 +86,23 @@ The terminal supports a subset of zsh-style event and word designators. It execu
 | `!n:1-3` / `!n:1*` | Select a word range / remaining words |
 | `!grep` / `!?FAILED?` | Most recent event starting with grep / containing FAILED |
 
-For example, after `cat /var/log/auth.log`, run `grep FAILED !$` to reuse the filename. Single quotes (`echo '!$'`) and backslash (`echo \!$`) protect literal exclamation marks. Quoted arguments are preserved. Unknown event or word references return a zsh-style error without executing a command. This is a simplified shell, not a full zsh implementation; substitution modifiers, globbing, job control and real command execution are not supported.
+For example, after `cat /var/log/auth.log`, run `grep FAILED !$` to reuse the filename. Single quotes (`echo '!$'`) and backslash (`echo \!$`) protect literal exclamation marks. Quoted arguments are preserved. Unknown event or word references return a zsh-style error without executing a command. This is a simplified shell, not a full zsh implementation; substitution modifiers, full shell globbing, job control and real command execution are not supported.
+
+File operands for `cat`, `grep`, `sha256sum` and `shasum` accept unquoted `*` and `?` wildcards. Matching is limited to readable virtual files; dotfiles are excluded unless explicitly named. `grep` requires a search pattern before its filename operands, and adds filename prefixes for multiple files. Examples:
+
+```bash
+cat *
+cat *.txt
+cat /var/log/*.log
+grep FAILED /var/log/*.log
+grep -in flag /evidence/auth/*.txt
+```
 
 Example pipeline: `cat /var/log/auth.log | grep FAILED | wc -l`. These are simplified commands, not a full zsh implementation. Files are read-only and networking commands only display prewritten fictional records. SHA-256 uses Web Crypto and requires HTTPS or localhost.
 
 ## Desktop controls
+
+- The first visit in each browser profile begins with a red, embossed icon-only power button using the desktop wallpaper palette. Click it to watch a simulated Ubuntu-style automatic login as `admin`, followed by the desktop. The masked random password is disposable and never saved or submitted. After login, a persistent first-visit marker is stored in both local storage and a cookie (renewed on return visits). Reloads, restarts and challenge resets open the desktop directly. Clearing the site’s cookies or local storage, using a new browser profile, or expiration of the cookie makes the startup appear again. Clearing cached images and files alone does not clear the marker.
 
 - Double-click desktop shortcuts to open them. On touch devices, tap to open. Use the dock to launch system apps.
 - Right-click the desktop or an icon for context actions, including rename, move to Recycle Bin, refresh, grid alignment and personalization.
@@ -109,6 +138,8 @@ node --check assets/js/lab.js
 node --check assets/js/script.js
 node --check assets/js/modules/history.js
 node --check assets/js/modules/terminal.js
+node --check assets/js/modules/browser.js
+node tests/scoring.test.cjs
 node tests/history.test.cjs
 ```
 
@@ -120,7 +151,7 @@ python -m playwright install chromium
 python tests/browser_smoke.py
 ```
 
-The browser test exercises all eight objectives, repeated and invalid flags, SHA-256 matching, pipelines, desktop actions and mobile rendering. Optional `CTF_INLINE_TEST=1` runs an inline test with mocked storage and digest transport for restricted environments; this does not test real HTTP serving or reload/reset persistence. The browser test includes challenge-solving steps and is intended for maintainers. Keep it out of the public deployment if you do not want to publish a test walkthrough. `CHROMIUM_PATH` may be set to the path of an installed Chromium browser.
+The browser test exercises all eleven objectives, repeated and invalid flags, SHA-256 matching, pipelines, desktop actions and mobile rendering. Optional `CTF_INLINE_TEST=1` runs an inline test with mocked storage and digest transport for restricted environments; this does not test real HTTP serving or reload/reset persistence. The browser test includes challenge-solving steps and is intended for maintainers. Keep it out of the public deployment if you do not want to publish a test walkthrough. `CHROMIUM_PATH` may be set to the path of an installed Chromium browser.
 
 ## Project structure
 
@@ -132,6 +163,7 @@ assets/js/lab.js
 assets/js/script.js
 assets/js/modules/history.js
 assets/js/modules/terminal.js
+assets/js/modules/browser.js
 assets/icons/
 tests/history.test.cjs
 favicon.ico
@@ -147,11 +179,11 @@ LICENSE
 
 Original CC0 1.0 Universal license retained. See `LICENSE`.
 
-## Scoring, hints and final assessment (v2.3.0)
+## Scoring, hints and final assessment (v2.4.0)
 
-- All eight objectives have three progressively more specific hints. Each newly revealed hint costs 20% of that objective’s original points (10–40 points by objective). Edit `hintPenaltyPercent` in `assets/js/credentials.js` to change the rate; valid rates are clamped to 1–33% and costs are rounded to whole points.
+- All eleven objectives have three progressively more specific hints. Each newly revealed hint costs 20% of that objective’s original points (10–40 points by objective). Edit `hintPenaltyPercent` in `assets/js/credentials.js` to change the rate; valid rates are clamped to 1–33% and costs are rounded to whole points.
 - Hint use is shared between the terminal and Mission Control and stored with progress in localStorage. Previously revealed hints remain visible on the mission board. Completed or exhausted objectives cannot consume more hints. Resetting the CTF starts a fresh session. Existing v2.2.0 progress is preserved, with zero tracked prior hints because the old version did not record them.
-- Net score = max(0, earned objective points minus all revealed-hint deductions). With the default rate, finishing every objective gives a possible final score of 400–1000. Submission guidance, invalid flags and repeated submissions do not deduct points.
+- Net score = max(0, earned objective points minus all revealed-hint deductions). With the default rate, finishing every objective gives a possible final score of 560–1,400. Submission guidance, invalid flags and repeated submissions do not deduct points.
 - `score` displays the current score. `results` opens the final assessment after all objectives have been completed. The final window also opens automatically upon completion and can be reopened from Mission Control.
 - Assessment feedback uses the unrounded score percentage: 80–100% excellent performance; 50–less than 80% developing proficiency; below 50% further practice recommended. The results show the score, percentage, deductions, hints used and per-objective breakdown.
 - This remains an offline-friendly client-side training exercise, not a tamper-resistant scoring system.

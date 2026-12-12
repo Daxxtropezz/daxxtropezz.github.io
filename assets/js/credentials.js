@@ -23,6 +23,9 @@ window.CTFCredentials = Object.freeze({
     {"id": "HackerRank", "label": "HackerRank", "url": "https://www.hackerrank.com/profile/daxxtropezz", "icon": "./assets/icons/hackerrank.svg", "color": "#29405a"}
   ]),
   flags: Object.freeze({
+    profile: 'DaxxyOS{profile_trace_discovered}',
+    sqli: 'DaxxyOS{unsafe_query_detected}',
+    phishing: 'DaxxyOS{phishing_signal_confirmed}',
     auth: 'DaxxyOS{auth_192_0_2_44}',
     integrity: 'DaxxyOS{backup_verified}',
     network: 'DaxxyOS{egress_203_0_113_77}',
