@@ -107,6 +107,27 @@
   const iconItems = i => [['↗', 'Open', () => launch(i)], ...(originals.includes(i.dataset.id) ? [['▣', 'Copy link', () => copy(i.dataset.url)]] : []), null, ['✎', 'Rename', () => rename(i)], ['⌫', 'Move to Recycle Bin', () => remove(i), true]];
   $('#terminalOutput').addEventListener('contextmenu', e => { e.preventDefault(); const input = $('#terminalInput'); const selection = window.getSelection()?.toString() || ''; showMenu(e.clientX, e.clientY, [['▣', 'Copy selection', () => selection ? copy(selection) : toast('Select terminal text to copy.')], ['▤', 'Paste', async () => { try { const text = await navigator.clipboard.readText(); input.focus(); input.setRangeText(text, input.selectionStart, input.selectionEnd, 'end'); } catch { toast('Clipboard access unavailable. Use your keyboard paste shortcut.'); } }], ['↻', 'Clear screen', () => { $('#terminalLog').replaceChildren(); input.focus(); }]]); });
   desktop.addEventListener('contextmenu', e => { if (e.target.closest('.os-window,.desktop-widget')) return; e.preventDefault(); const i = e.target.closest('.icon'); select(i); showMenu(e.clientX, e.clientY, i ? iconItems(i) : desktopItems()); }); desktop.addEventListener('click', e => { if (!e.target.closest('.icon,.os-window,.desktop-widget')) select(null); }); document.addEventListener('pointerdown', e => { if (!e.target.closest('#iconContextMenu,.menu-bar')) hideMenu(); });
+  // Reserve Tab for terminal completion and visible Clever Browse controls.
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey) return;
+    e.preventDefault(); // Also blocks focus escape during terminal password/busy states.
+    const target = e.target;
+    const terminal = $('#terminalModal'), browser = $('#browserModal');
+    if (state.power && !terminal.hidden && terminal.classList.contains('focused') && terminal.contains(target)) {
+      const input = $('#terminalInput');
+      if (target !== input) input.focus({ preventScroll: true });
+      return; // The terminal input's existing handler still performs completion.
+    }
+    if (!state.power || browser.hidden || !browser.classList.contains('focused') || !browser.contains(target)) return;
+    const controls = $$('button, input, select, textarea, a[href], [tabindex]', browser)
+      .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && !el.closest('[hidden], [inert]') &&
+        el.getClientRects().length && getComputedStyle(el).visibility === 'visible');
+    if (!controls.length) return;
+    const index = controls.indexOf(document.activeElement);
+    const next = index < 0 ? (e.shiftKey ? controls.length - 1 : 0) :
+      (index + (e.shiftKey ? -1 : 1) + controls.length) % controls.length;
+    controls[next].focus();
+  }, true);
   document.addEventListener('keydown', e => { if (!state.power) return; if (e.key === 'Escape') hideMenu(); if (!menu.hidden && ['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); const bs = $$('button', menu), idx = bs.indexOf(document.activeElement); bs[(idx + (e.key === 'ArrowDown' ? 1 : bs.length - 1)) % bs.length]?.focus(); } if (e.target.closest('input,textarea,select,dialog,.os-window') || !menu.hidden) return; if (e.key === 'Delete' && selected) remove(selected); if (e.key === 'F2' && selected) { e.preventDefault(); rename(selected); } if (e.key === 'F5') { e.preventDefault(); renderIcons(); } if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); const r = selected?.getBoundingClientRect(); showMenu(r?.left || 20, r?.bottom || 50, selected ? iconItems(selected) : desktopItems()); } });
   $$('#workspace [data-open]').forEach(b => b.addEventListener('click', () => open(b.dataset.open))); $('#systemMenu').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); showMenu(r.left, r.bottom + 3, [['◎', 'Mission Control', () => open('mission')], ['⚙', 'System Settings', () => open('settings')], null, ['↻', 'Restart desktop', restart]]); }); $$('[data-menu]').forEach(b => b.addEventListener('click', e => { const r = b.getBoundingClientRect(); showMenu(r.left, r.bottom + 3, b.dataset.menu === 'view' ? desktopItems() : [['↗', 'Open Terminal', () => open('terminal')], ['◎', 'Mission Control', () => open('mission')], null, ['↻', 'Reset CTF session', reset]]); })); $('#controlCenter').addEventListener('click', () => open('settings'));
   function tick() { $('#clockCenter').textContent = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date()); } tick(); setInterval(tick, 15000); window.addEventListener('resize', () => { arrange(); wins.forEach(fit); }); save(); renderIcons(); progress(); renderBin(); settings(); const returning = hasBooted(); if (returning) rememberBoot(); power(returning); window.DaxxyOS = { markStep, closeWindow, toast, completed: () => [...state.steps], requestHint, submitFlag, score: snapshot, hintRemaining: id => { const m = steps.find(s => s.id === id); return m ? m.hints.length - used(m) : 0; }, showResults: () => open('results') };

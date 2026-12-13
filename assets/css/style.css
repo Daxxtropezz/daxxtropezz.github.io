@@ -53,6 +53,11 @@ select:focus-visible,
     outline-offset: 3px;
 }
 
+/* The desktop receives focus for shortcuts, not a visible focus ring. */
+.desktop:focus {
+    outline: none;
+}
+
 [hidden] {
     display: none !important;
 }
@@ -633,8 +638,7 @@ body[data-wallpaper=forest] {
     padding: 24px;
 }
 
-.window-footer,
-.terminal-footer {
+.window-footer {
     height: 32px;
     flex: none;
     display: flex;
@@ -746,16 +750,6 @@ body[data-wallpaper=forest] {
 
 .terminal-prompt-line input:focus-visible {
     outline: none;
-}
-
-.terminal-footer {
-    justify-content: space-between;
-    gap: 8px;
-    font-size: 10px;
-}
-
-.terminal-footer .online-dot {
-    margin-right: 5px;
 }
 
 /* ==========================================================================
@@ -1120,10 +1114,6 @@ dialog p {
     .terminal-output {
         padding: 13px;
         font-size: 12px;
-    }
-
-    .terminal-footer span:last-child {
-        display: none;
     }
 
     .icon {
