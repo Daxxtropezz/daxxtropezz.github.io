@@ -53,3 +53,10 @@
 
 /* Live, display-only legacy query illustration. */
 .query-code .query-value{color:#a6dbff;background:#79baff13;border-radius:3px}.query-code #queryTail{color:inherit}.query-code .query-comment,.query-code #queryTail.query-comment,.query-code .query-comment span{color:#8491a3;background:none;font-style:italic}.query-code #queryTail.query-comment .query-value{color:inherit;background:none}
+
+/* TryHackMe badge above the mission overview; keep the existing desktop placement. */
+.desktop-widget-stack{position:absolute;right:clamp(24px,5vw,84px);top:clamp(28px,8vh,100px);width:330px;display:grid;gap:12px;max-height:calc(100% - clamp(28px,8vh,100px) - 12px);overflow-y:auto;scrollbar-width:thin}
+.desktop-widget-stack .desktop-widget{position:relative;inset:auto;width:100%}
+.tryhackme-badge{display:block;width:100%;aspect-ratio:350/100;height:auto;border:0;background:transparent}
+@media(max-width:700px){.desktop-widget-stack{width:min(260px,calc(100% - 120px));top:20px;right:12px;gap:10px;max-height:calc(100% - 32px)}.desktop.crowded .desktop-widget-stack{display:none}}
+@media(max-height:430px){.desktop-widget-stack{display:none}}
