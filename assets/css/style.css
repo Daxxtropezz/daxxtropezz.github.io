@@ -151,6 +151,31 @@ body[data-wallpaper=forest] {
     background: #ffffff1b;
 }
 
+.desktop-power-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex: none;
+}
+
+.desktop-power-actions button {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 4px;
+}
+
+.desktop-power-actions svg {
+    display: block;
+    width: 15px;
+    height: 15px;
+}
+
+#shutdownDesktopBtn:hover {
+    color: #ffb2b2;
+}
+
 .brand {
     font-weight: 750;
     letter-spacing: .02em;
