@@ -74,20 +74,35 @@
   let bootRun = 0;
   // Independent of mission progress: resetting the lab must not reset onboarding.
   const bootKey = 'daxxyos.boot.completed';
+  // One-shot, per-tab marker: explicit restart is different from normal refresh.
+  const restartKey = 'daxxyos.restart.login';
+  function takeRestart() {
+    try {
+      const pending = sessionStorage.getItem(restartKey) === '1';
+      sessionStorage.removeItem(restartKey);
+      return pending;
+    } catch { return false; }
+  }
   function hasBooted() { try { return localStorage.getItem(bootKey) === '1' && document.cookie.split(';').some(c => c.trim() === bootKey + '=1'); } catch { return false; } }
   function rememberBoot() {
     try { localStorage.setItem(bootKey, '1'); } catch { }
     try { document.cookie = bootKey + '=1; Path=/; Max-Age=34560000; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : ''); } catch { }
   }
-  function power(on) {
+  function power(on, loginOnly = false) {
+    const restarting = takeRestart();
+    if (on && restarting) {
+      power(false, true);
+      void boot();
+      return;
+    }
     bootRun++; state.power = on; save(); powerOverlay.hidden = on; $('#workspace').inert = !on;
-    bootLogin.hidden = true; bootUsername.value = ''; bootPassword.value = ''; bootLoginBtn.disabled = false; bootLoading.hidden = true; powerBtn.hidden = on;
+    bootLogin.hidden = true; bootUsername.value = ''; bootPassword.value = ''; bootLoginBtn.disabled = false; bootLoading.hidden = true; powerBtn.hidden = on || loginOnly;
     if (on) { desktop.focus({ preventScroll: true }); }
-    else { wins.forEach(w => closeWindow(w.dataset.window)); hideMenu(); select(null); $('#toast').hidden = true; powerBtn.focus({ preventScroll: true }); }
+    else { wins.forEach(w => closeWindow(w.dataset.window)); hideMenu(); select(null); $('#toast').hidden = true; if (!loginOnly) powerBtn.focus({ preventScroll: true }); }
   }
   const bootWait = ms => new Promise(resolve => setTimeout(resolve, ms));
   async function boot() {
-    if (powerBtn.hidden || state.power) return;
+    if (state.power || !bootLogin.hidden) return;
     const run = ++bootRun; powerBtn.hidden = true; bootLogin.hidden = false;
     await bootWait(250); if (run !== bootRun) return;
     for (const character of 'admin') { bootUsername.value += character; await bootWait(75); if (run !== bootRun) return; }
@@ -100,7 +115,19 @@
     rememberBoot(); power(true);
   }
   powerBtn.addEventListener('click', boot);
-  async function restart() { if (await ask('Restart desktop?', 'Your mission progress will be saved.', null, 'Restart')) { save(); location.reload(); } }
+  async function restart() {
+    if (!await ask('Restart desktop?', 'Your mission progress will be saved.', null, 'Restart')) return;
+    save();
+    try {
+      sessionStorage.setItem(restartKey, '1');
+    } catch {
+      // Storage-restricted browsers can still replay login in the current page.
+      power(false, true);
+      void boot();
+      return;
+    }
+    location.reload();
+  }
   async function copy(text) { try { await navigator.clipboard.writeText(text); toast('Copied to clipboard.'); } catch { toast('Clipboard unavailable.'); } }
   const menu = $('#iconContextMenu'); function hideMenu() { menu.hidden = true; } function showMenu(x, y, items) { menu.replaceChildren(); items.forEach(item => { if (!item) { menu.append(document.createElement('hr')); return; } const [glyph, text, fn, danger] = item, b = document.createElement('button'); b.setAttribute('role', 'menuitem'); if (danger) b.className = 'danger';[glyph, text].forEach(t => { const s = document.createElement('span'); s.textContent = t; b.append(s); }); b.addEventListener('click', () => { hideMenu(); fn(); }); menu.append(b); }); menu.hidden = false; menu.style.left = Math.max(4, Math.min(x, innerWidth - menu.offsetWidth - 4)) + 'px'; menu.style.top = Math.max(4, Math.min(y, innerHeight - menu.offsetHeight - 4)) + 'px'; menu.querySelector('button')?.focus({ preventScroll: true }); }
   const desktopItems = () => [['↗', 'Open Terminal', () => open('terminal')], ['◎', 'Mission Control', () => open('mission')], null, [state.grid ? '✓' : '□', 'Align icons to grid', toggleGrid], [state.auto ? '✓' : '□', 'Auto arrange icons', toggleAuto], ['↻', 'Refresh desktop', () => { renderIcons(); toast('Desktop refreshed.'); }], null, ['⚙', 'Personalize', () => open('settings')], ['↻', 'Restart desktop', restart]];
