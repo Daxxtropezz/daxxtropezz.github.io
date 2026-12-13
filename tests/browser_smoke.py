@@ -39,7 +39,7 @@ def boot(page):
     assert page.locator('#bootPassword').is_disabled()
     assert page.locator('#bootPassword').get_attribute('type')=='password'
     page.locator('#bootLoading').wait_for(state='visible')
-    assert page.locator('#bootUsername').input_value()=='admin'
+    assert page.locator('#bootUsername').input_value()=='daxxyOS'
     assert len(page.locator('#bootPassword').input_value())==10
     assert page.locator('#bootLoginBtn').is_disabled()
     page.locator('#powerOverlay').wait_for(state='hidden')
@@ -105,14 +105,38 @@ with sync_playwright() as p:
     page.locator('.desktop-icons [data-id=github]').click(button='right');page.get_by_role('menuitem',name='Move to Recycle Bin').click();page.locator('#dialogOK').click();page.wait_for_function("document.querySelector('[data-id=github]').hidden")
     if not INLINE:
         page.reload();desktop_ready(page);assert page.locator('#widgetProgress').inner_text()=='11 / 11';assert page.locator('#missionScore').text_content()=='1310 / 1400 points';assert not page.locator('.desktop-icons [data-id=github]').is_visible()
-    page.locator('.dock [data-open=settings]').click();page.locator('#wallpaperSelect').select_option('forest');assert page.locator('body').get_attribute('data-wallpaper')=='forest'
+    page.locator('.dock [data-open=settings]').click()
+    page.locator('#wallpaperMenuBtn').click()
+    page.get_by_role('menuitem',name='Deep forest').click()
+    assert page.locator('body').get_attribute('data-wallpaper')=='forest'
+    assert page.locator('#wallpaperValue').inner_text()=='Deep forest'
+    page.locator('.dock [data-open=terminal]').click()
+    page.locator('#terminalInput').fill('sleep draft')
+    page.locator('.dock [data-open=browser]').click()
+    page.locator('#browseAddress').fill('https://portal.clever.test/login')
+    before_sleep=page.evaluate("({windows: [...document.querySelectorAll('.os-window')].map(w=>[w.id,w.hidden,w.style.cssText]), log:document.querySelector('#terminalLog').textContent, progress:document.querySelector('#widgetProgress').textContent})")
+    page.locator('#powerMenuBtn').click();page.get_by_role('menuitem',name='Sleep').click()
+    page.locator('#powerBtn').wait_for(state='visible')
+    assert page.locator('#bootLogin').is_hidden()
+    assert page.locator('#workspace').evaluate('(el)=>el.inert')
+    page.locator('#powerBtn').click();desktop_ready(page)
+    assert page.locator('#terminalInput').input_value()=='sleep draft'
+    assert page.locator('#browseAddress').input_value()=='https://portal.clever.test/login'
+    assert page.evaluate("({windows: [...document.querySelectorAll('.os-window')].map(w=>[w.id,w.hidden,w.style.cssText]), log:document.querySelector('#terminalLog').textContent, progress:document.querySelector('#widgetProgress').textContent})")==before_sleep
+    page.locator('#browserModal [data-action=close]').click()
+    page.locator('#terminalModal [data-action=close]').click()
+    page.locator('.dock [data-open=settings]').click()
     if not INLINE:
         page.locator('#resetBtn').click();page.locator('#dialogOK').click();page.wait_for_function("document.querySelector('#widgetProgress').textContent==='0 / 11'")
         desktop_ready(page);assert page.locator('.desktop-icons .icon:visible').count()==2
     else: page.locator('#settingsModal [data-action=close]').click()
     page.locator('#desktop').click(position={'x':500,'y':500},button='right');assert page.get_by_role('menuitem',name='Open Terminal').is_visible();page.keyboard.press('Escape')
     if not INLINE:
-        page.locator('#systemMenu').click();page.get_by_role('menuitem',name='Restart desktop').click();page.locator('#dialogOK').click();page.wait_for_load_state('domcontentloaded');desktop_ready(page)
+        page.locator('#powerMenuBtn').click();page.get_by_role('menuitem',name='Restart desktop').click();page.locator('#dialogOK').click()
+        page.locator('#bootLogin').wait_for(state='visible');assert page.locator('#powerBtn').is_hidden()
+        desktop_ready(page)
+        page.locator('#powerMenuBtn').click();page.get_by_role('menuitem',name='Shut down').click();page.locator('#dialogOK').click()
+        boot(page)
         page.context.clear_cookies();page.reload();boot(page)
         page.evaluate("localStorage.removeItem('daxxyos.boot.completed')");page.reload();boot(page)
         page.reload();desktop_ready(page)

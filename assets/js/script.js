@@ -45,11 +45,11 @@
   const visible = () => icons.filter(i => !i.hidden); function grid() { return innerWidth <= 700 ? { w: 86, h: 92, p: 8 } : { w: 104, h: 104, p: 15 }; }
   function point(n) { const { w, h, p } = grid(), rows = Math.max(1, Math.floor((desktop.clientHeight - 2 * p) / h)); return { x: p + Math.floor(n / rows) * w, y: p + n % rows * h }; }
   function place(i, p) { const x = Math.max(0, Math.min(desktop.clientWidth - i.offsetWidth, Number(p.x) || 0)), y = Math.max(0, Math.min(desktop.clientHeight - i.offsetHeight, Number(p.y) || 0)); i.style.left = x + 'px'; i.style.top = y + 'px'; return { x, y }; }
-  function arrange() { desktop.classList.toggle('crowded', visible().length > 2); const rank = i => i.dataset.id === 'recyclebin' ? 0 : i.dataset.id === 'terminal' ? 1 : 2; visible().sort((a, b) => rank(a) - rank(b)).forEach((i, n) => place(i, (!state.auto && state.positions[i.dataset.id]) || point(n))); }
+  function arrange() { if (sleeping) return; desktop.classList.toggle('crowded', visible().length > 2); const rank = i => i.dataset.id === 'recyclebin' ? 0 : i.dataset.id === 'terminal' ? 1 : 2; visible().sort((a, b) => rank(a) - rank(b)).forEach((i, n) => place(i, (!state.auto && state.positions[i.dataset.id]) || point(n))); }
   function renderIcons() { icons.forEach(i => { i.hidden = state.deleted.includes(i.dataset.id); i.querySelector('.label').textContent = label(i); i.setAttribute('aria-label', label(i)); }); arrange(); }
   function select(i) { selected = i; icons.forEach(x => x.classList.toggle('selected', x === i)); }
   function focus(w) { wins.forEach(x => x.classList.toggle('focused', x === w)); w.style.zIndex = ++z; $('#activeApp').textContent = w.getAttribute('aria-label'); }
-  function fit(w) { if (w.dataset.maximized === 'true') { Object.assign(w.style, { left: '0px', top: '0px', width: desktop.clientWidth + 'px', height: desktop.clientHeight + 'px' }); return; } if (!w.style.width) return; const width = Math.min(parseFloat(w.style.width), desktop.clientWidth - 8), height = Math.min(parseFloat(w.style.height), desktop.clientHeight - 8); Object.assign(w.style, { width: width + 'px', height: height + 'px', left: Math.max(0, Math.min(parseFloat(w.style.left) || 0, desktop.clientWidth - width)) + 'px', top: Math.max(0, Math.min(parseFloat(w.style.top) || 0, desktop.clientHeight - height)) + 'px' }); }
+  function fit(w) { if (sleeping) return; if (w.dataset.maximized === 'true') { Object.assign(w.style, { left: '0px', top: '0px', width: desktop.clientWidth + 'px', height: desktop.clientHeight + 'px' }); return; } if (!w.style.width) return; const width = Math.min(parseFloat(w.style.width), desktop.clientWidth - 8), height = Math.min(parseFloat(w.style.height), desktop.clientHeight - 8); Object.assign(w.style, { width: width + 'px', height: height + 'px', left: Math.max(0, Math.min(parseFloat(w.style.left) || 0, desktop.clientWidth - width)) + 'px', top: Math.max(0, Math.min(parseFloat(w.style.top) || 0, desktop.clientHeight - height)) + 'px' }); }
   function dock(id, on) { $(`.dock [data-open="${id}"]`)?.classList.toggle('running', on); }
   // Enter focus mode from a mission launch without toggling an active fullscreen off.
   async function enterMissionFullscreen() {
@@ -74,13 +74,13 @@
   function renderBin() { const list = $('#recycleBinList'); $('#recycleBinPasswordWrap').hidden = unlocked; list.hidden = !unlocked; $('#restoreAllBtn').disabled = !unlocked || !state.deleted.length; $('#binStatus').textContent = unlocked ? `${state.deleted.length} deleted shortcuts` : 'Storage locked'; list.replaceChildren(); if (!unlocked) return; if (!state.deleted.length) { const p = document.createElement('p'); p.textContent = 'Recycle Bin is empty. All shortcuts are restored.'; p.className = 'muted'; list.append(p); return; } state.deleted.forEach(id => { const i = icons.find(x => x.dataset.id === id); if (!i) return; const row = document.createElement('div'), name = document.createElement('span'), b = document.createElement('button'); row.className = 'bin-item'; name.className = 'bin-name'; name.textContent = label(i); b.className = 'secondary'; b.textContent = 'Restore'; b.addEventListener('click', () => restore([id])); row.append($('.tile', i).cloneNode(true), name, b); list.append(row); }); }
   $('#recycleBinPasswordWrap').addEventListener('submit', e => { e.preventDefault(); const i = $('#recycleBinPasswordInput'); if (i.value === window.CTFCredentials.recycleBinPassword) { unlocked = true; failures = 0; i.value = ''; $('#recycleBinErrorMsg').textContent = ''; markStep(3); renderBin(); if (!state.deleted.length) markStep(4); } else { failures++; $('#recycleBinErrorMsg').textContent = failures >= 3 ? 'Incorrect password. Explore the terminal for the hidden clue.' : 'Incorrect password. Try again.'; i.select(); } });
   $('#restoreAllBtn').addEventListener('click', () => restore([...state.deleted])); $('#hintBtn').addEventListener('click', () => { const t = $('#hintText'); t.hidden = false; t.textContent = requestHint(); });
-  function settings() { document.body.dataset.wallpaper = state.wallpaper; $('#wallpaperSelect').value = state.wallpaper; $('#gridToggle').checked = state.grid; $('#autoToggle').checked = state.auto; }
+  function settings() { document.body.dataset.wallpaper = state.wallpaper; $('#wallpaperSelect').value = state.wallpaper; $('#wallpaperValue').textContent = $('#wallpaperSelect').selectedOptions[0]?.textContent || 'Ocean glass'; $('#gridToggle').checked = state.grid; $('#autoToggle').checked = state.auto; }
   function toggleGrid() { state.grid = !state.grid; if (!state.grid) state.auto = false; state.positions = {}; save(); settings(); arrange(); } function toggleAuto() { state.auto = !state.auto; if (state.auto) state.grid = true; state.positions = {}; save(); settings(); arrange(); }
   $('#gridToggle').addEventListener('change', toggleGrid); $('#autoToggle').addEventListener('change', toggleAuto); $('#wallpaperSelect').addEventListener('change', e => { state.wallpaper = e.target.value; save(); settings(); }); $('#fullscreenBtn').addEventListener('click', async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch { toast('Fullscreen is unavailable.'); } });
   async function reset() { if (await ask('Reset the challenge?', 'Progress, shortcuts and settings will return to their initial state.', null, 'Reset')) { try { [key, ...oldKeys].forEach(k => localStorage.removeItem(k)); } catch { } state = defaults(); save(); location.reload(); } } $('#resetBtn').addEventListener('click', reset); $('#resultReset').addEventListener('click', reset);
   // The boot login is presentation only: no real credentials or authentication.
   const powerOverlay = $('#powerOverlay'), powerBtn = $('#powerBtn'), bootLogin = $('#bootLogin'), bootUsername = $('#bootUsername'), bootPassword = $('#bootPassword'), bootLoginBtn = $('#bootLoginBtn'), bootLoading = $('#bootLoading');
-  let bootRun = 0;
+  let bootRun = 0, sleeping = false, lastAppFocus = null, sleepViewport = null;
   // Independent of mission progress: resetting the lab must not reset onboarding.
   const bootKey = 'daxxyos.boot.completed';
   // One-shot, per-tab marker: explicit power actions differ from normal refresh.
@@ -124,7 +124,48 @@
     await bootWait(850); if (run !== bootRun) return;
     rememberBoot(); power(true);
   }
-  powerBtn.addEventListener('click', boot);
+  // Sleep is a presentation-only overlay, not a reload or a cold boot.
+  document.addEventListener('focusin', e => {
+    if (e.target.closest?.('.os-window')) lastAppFocus = e.target;
+  });
+  function sleepDesktop() {
+    if (!state.power || sleeping) return;
+    hideMenu();
+    save();
+    sleeping = true;
+    sleepViewport = [desktop.clientWidth, desktop.clientHeight];
+    state.power = false;
+    $('#workspace').inert = true;
+    powerOverlay.hidden = false;
+    bootLogin.hidden = true;
+    powerBtn.hidden = false;
+    powerBtn.setAttribute('aria-label', 'Wake desktop');
+    powerBtn.focus({ preventScroll: true });
+  }
+  function wakeDesktop() {
+    if (!sleeping) return;
+    sleeping = false;
+    state.power = true;
+    powerOverlay.hidden = true;
+    powerBtn.hidden = true;
+    powerBtn.setAttribute('aria-label', 'Power on');
+    $('#workspace').inert = false;
+    if (sleepViewport && (sleepViewport[0] !== desktop.clientWidth || sleepViewport[1] !== desktop.clientHeight)) {
+      arrange();
+      wins.forEach(fit);
+    }
+    sleepViewport = null;
+    save();
+    const active = wins.find(w => !w.hidden && w.classList.contains('focused'));
+    if (active?.contains(lastAppFocus) && !lastAppFocus.closest('[hidden], [inert]') && !lastAppFocus.matches(':disabled')) {
+      lastAppFocus.focus({ preventScroll: true });
+    } else if (active?.dataset.window === 'terminal') {
+      window.DaxxyTerminal?.focus();
+    } else {
+      desktop.focus({ preventScroll: true });
+    }
+  }
+  powerBtn.addEventListener('click', () => sleeping ? wakeDesktop() : boot());
   async function restart() {
     if (!await ask('Restart desktop?', 'Your mission progress will be saved.', null, 'Restart')) return;
     save();
@@ -150,11 +191,26 @@
     location.reload();
   }
   async function copy(text) { try { await navigator.clipboard.writeText(text); toast('Copied to clipboard.'); } catch { toast('Clipboard unavailable.'); } }
-  const menu = $('#iconContextMenu'); function hideMenu() { menu.hidden = true; } function showMenu(x, y, items) { menu.replaceChildren(); items.forEach(item => { if (!item) { menu.append(document.createElement('hr')); return; } const [glyph, text, fn, danger] = item, b = document.createElement('button'); b.setAttribute('role', 'menuitem'); if (danger) b.className = 'danger';[glyph, text].forEach(t => { const s = document.createElement('span'); s.textContent = t; b.append(s); }); b.addEventListener('click', () => { hideMenu(); fn(); }); menu.append(b); }); menu.hidden = false; menu.style.left = Math.max(4, Math.min(x, innerWidth - menu.offsetWidth - 4)) + 'px'; menu.style.top = Math.max(4, Math.min(y, innerHeight - menu.offsetHeight - 4)) + 'px'; menu.querySelector('button')?.focus({ preventScroll: true }); }
+  const menu = $('#iconContextMenu');
+  let anchoredMenu = null;
+  function hideMenu() { menu.hidden = true; if (anchoredMenu) anchoredMenu.setAttribute('aria-expanded', 'false'); anchoredMenu = null; }
+  function showMenu(x, y, items) { hideMenu(); menu.replaceChildren(); items.forEach(item => { if (!item) { menu.append(document.createElement('hr')); return; } const [glyph, text, fn, danger] = item, b = document.createElement('button'); b.setAttribute('role', 'menuitem'); if (danger) b.className = 'danger';[glyph, text].forEach(t => { const s = document.createElement('span'); s.textContent = t; b.append(s); }); b.addEventListener('click', () => { hideMenu(); fn(); }); menu.append(b); }); menu.hidden = false; menu.style.left = Math.max(4, Math.min(x, innerWidth - menu.offsetWidth - 4)) + 'px'; menu.style.top = Math.max(4, Math.min(y, innerHeight - menu.offsetHeight - 4)) + 'px'; menu.querySelector('button')?.focus({ preventScroll: true }); }
+  // Reuse the same styled menu for the wallpaper picker and power actions.
+  function toggleAnchoredMenu(button, items) {
+    if (anchoredMenu === button && !menu.hidden) { hideMenu(); return; }
+    const rect = button.getBoundingClientRect();
+    showMenu(rect.left, rect.bottom + 5, items);
+    menu.style.left = Math.max(4, Math.min(rect.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 4)) + 'px';
+    if (rect.bottom + 5 + menu.offsetHeight > innerHeight && rect.top > menu.offsetHeight + 5) {
+      menu.style.top = (rect.top - menu.offsetHeight - 5) + 'px';
+    }
+    anchoredMenu = button;
+    button.setAttribute('aria-expanded', 'true');
+  }
   const desktopItems = () => [['↗', 'Open Terminal', () => open('terminal')], ['◎', 'Mission Control', () => open('mission')], null, [state.grid ? '✓' : '□', 'Align icons to grid', toggleGrid], [state.auto ? '✓' : '□', 'Auto arrange icons', toggleAuto], ['↻', 'Refresh desktop', () => { renderIcons(); toast('Desktop refreshed.'); }], null, ['⚙', 'Personalize', () => open('settings')]];
   const iconItems = i => [['↗', 'Open', () => launch(i)], ...(originals.includes(i.dataset.id) ? [['▣', 'Copy link', () => copy(i.dataset.url)]] : []), null, ['✎', 'Rename', () => rename(i)], ['⌫', 'Move to Recycle Bin', () => remove(i), true]];
   $('#terminalOutput').addEventListener('contextmenu', e => { e.preventDefault(); const input = $('#terminalInput'); const selection = window.getSelection()?.toString() || ''; showMenu(e.clientX, e.clientY, [['▣', 'Copy selection', () => selection ? copy(selection) : toast('Select terminal text to copy.')], ['▤', 'Paste', async () => { try { const text = await navigator.clipboard.readText(); input.focus(); input.setRangeText(text, input.selectionStart, input.selectionEnd, 'end'); } catch { toast('Clipboard access unavailable. Use your keyboard paste shortcut.'); } }], ['↻', 'Clear screen', () => { $('#terminalLog').replaceChildren(); input.focus(); }]]); });
-  desktop.addEventListener('contextmenu', e => { if (e.target.closest('.os-window,.desktop-widget')) return; e.preventDefault(); const i = e.target.closest('.icon'); select(i); showMenu(e.clientX, e.clientY, i ? iconItems(i) : desktopItems()); }); desktop.addEventListener('click', e => { if (!e.target.closest('.icon,.os-window,.desktop-widget')) select(null); }); document.addEventListener('pointerdown', e => { if (!e.target.closest('#iconContextMenu,.menu-bar')) hideMenu(); });
+  desktop.addEventListener('contextmenu', e => { if (e.target.closest('.os-window,.desktop-widget')) return; e.preventDefault(); const i = e.target.closest('.icon'); select(i); showMenu(e.clientX, e.clientY, i ? iconItems(i) : desktopItems()); }); desktop.addEventListener('click', e => { if (!e.target.closest('.icon,.os-window,.desktop-widget')) select(null); }); document.addEventListener('pointerdown', e => { if (!e.target.closest('#iconContextMenu,#powerMenuBtn,#wallpaperMenuBtn')) hideMenu(); });
   // Suppress the browser menu inside the simulated OS without stopping custom handlers.
   document.addEventListener('contextmenu', e => {
     if (e.target instanceof Element && e.target.closest('#workspace, #iconContextMenu, #actionDialog, #powerOverlay')) {
@@ -184,7 +240,23 @@
   }, true);
   document.addEventListener('keydown', e => { if (!state.power) return; if (e.key === 'Escape') hideMenu(); if (!menu.hidden && ['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); const bs = $$('button', menu), idx = bs.indexOf(document.activeElement); bs[(idx + (e.key === 'ArrowDown' ? 1 : bs.length - 1)) % bs.length]?.focus(); } if (e.target.closest('input,textarea,select,dialog,.os-window') || !menu.hidden) return; if (e.key === 'Delete' && selected) remove(selected); if (e.key === 'F2' && selected) { e.preventDefault(); rename(selected); } if (e.key === 'F5') { e.preventDefault(); renderIcons(); } if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); const r = selected?.getBoundingClientRect(); showMenu(r?.left || 20, r?.bottom || 50, selected ? iconItems(selected) : desktopItems()); } });
   $$('#workspace [data-open]').forEach(b => b.addEventListener('click', () => open(b.dataset.open))); $('#systemMenu').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); showMenu(r.left, r.bottom + 3, [['◎', 'Mission Control', () => open('mission')], ['⚙', 'System Settings', () => open('settings')]]); }); $$('[data-menu]').forEach(b => b.addEventListener('click', e => { const r = b.getBoundingClientRect(); showMenu(r.left, r.bottom + 3, b.dataset.menu === 'view' ? desktopItems() : [['↗', 'Open Terminal', () => open('terminal')], ['◎', 'Mission Control', () => open('mission')], null, ['↻', 'Reset CTF session', reset]]); })); $('#controlCenter').addEventListener('click', () => open('settings'));
-  $('#restartDesktopBtn').addEventListener('click', restart);
-  $('#shutdownDesktopBtn').addEventListener('click', shutdown);
+  $('#wallpaperMenuBtn').addEventListener('click', e => {
+    const button = e.currentTarget, select = $('#wallpaperSelect');
+    toggleAnchoredMenu(button, [...select.options].map(option => [
+      option.value === select.value ? '✓' : ' ', option.textContent, () => {
+        select.value = option.value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        button.focus({ preventScroll: true });
+      }
+    ]));
+  });
+  $('#powerMenuBtn').addEventListener('click', e => {
+    toggleAnchoredMenu(e.currentTarget, [
+      ['☾', 'Sleep', sleepDesktop],
+      ['↻', 'Restart desktop', restart],
+      null,
+      ['⏻', 'Shut down', shutdown, true]
+    ]);
+  });
   function tick() { $('#clockCenter').textContent = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date()); } tick(); setInterval(tick, 15000); window.addEventListener('resize', () => { arrange(); wins.forEach(fit); }); save(); renderIcons(); progress(); renderBin(); settings(); const returning = hasBooted(); if (returning) rememberBoot(); power(returning); window.DaxxyOS = { markStep, closeWindow, toast, completed: () => [...state.steps], requestHint, submitFlag, score: snapshot, hintRemaining: id => { const m = steps.find(s => s.id === id); return m ? m.hints.length - used(m) : 0; }, showResults: () => open('results') };
 })();

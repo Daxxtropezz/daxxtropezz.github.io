@@ -8,10 +8,10 @@
   <meta name="description" content="DaxxyOS: an interactive capture-the-flag desktop lab.">
   <title>DaxxyOS | CTF Workspace</title>
   <link rel="icon" href="./favicon.ico">
-  <link rel="stylesheet" href="./assets/css/style.css?v=eac657d5005fe777">
+  <link rel="stylesheet" href="./assets/css/style.css?v=0100c862d1ae6828">
   <script defer src="./assets/js/credentials.js?v=73248ab393bfc430"></script>
   <script defer src="./assets/js/lab.js?v=93eec87995c90f64"></script>
-  <script defer src="./assets/js/script.js?v=0bea64d7d3c9f64c"></script>
+  <script defer src="./assets/js/script.js?v=71e8a4e6867f463c"></script>
   <script defer src="./assets/js/modules/history.js?v=5e18ffe747062cb8"></script>
   <script defer src="./assets/js/modules/terminal.js?v=6e1df7df0a3c5482"></script>
   <script defer src="./assets/js/modules/browser.js?v=ae29b8f8fb08dcc7"></script>
@@ -27,10 +27,9 @@
       </div>
       <div class="menu-right"><span class="online-dot"></span><span class="lab-label">LOCAL LAB</span><span
           id="clockCenter"></span><button id="controlCenter" aria-label="Quick settings"
-          title="Quick settings">☷</button><span class="desktop-power-actions">
-          <button type="button" id="restartDesktopBtn" aria-label="Restart desktop" title="Restart desktop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.4 5.8M20 4v7h-7"/></svg></button>
-          <button type="button" id="shutdownDesktopBtn" aria-label="Shut down" title="Shut down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9M6.5 6.5a8 8 0 1 0 11 0"/></svg></button>
-        </span></div>
+          title="Quick settings">☷</button><button type="button" id="powerMenuBtn" class="desktop-power-menu" aria-label="Power options" title="Power options" aria-haspopup="menu" aria-expanded="false" aria-controls="iconContextMenu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9M6.5 6.5a8 8 0 1 0 11 0"/></svg>
+        </button></div>
     </header>
     <main class="desktop" id="desktop" aria-label="Desktop" tabindex="-1">
       <div class="desktop-icons" id="desktopIcons">
@@ -296,11 +295,15 @@
             Settings</strong><span class="window-meta">Desktop</span>
         </header>
         <div class="window-content settings-body">
-          <h2>Appearance &amp; workspace</h2><label class="setting-row">Wallpaper <select id="wallpaperSelect">
+          <h2>Appearance &amp; workspace</h2><div class="setting-row"><span id="wallpaperLabel">Wallpaper</span>
+            <select id="wallpaperSelect" hidden aria-hidden="true" tabindex="-1">
               <option value="ocean">Ocean glass</option>
               <option value="dusk">Midnight dusk</option>
               <option value="forest">Deep forest</option>
-            </select></label><label class="setting-row">Align icons to grid <input type="checkbox"
+            </select>
+            <button type="button" id="wallpaperMenuBtn" class="wallpaper-picker" aria-labelledby="wallpaperLabel wallpaperValue" aria-haspopup="menu" aria-expanded="false" aria-controls="iconContextMenu">
+              <span id="wallpaperValue">Ocean glass</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+            </button></div><label class="setting-row">Align icons to grid <input type="checkbox"
               id="gridToggle"></label><label class="setting-row">Auto arrange icons <input type="checkbox"
               id="autoToggle"></label><button class="secondary" id="fullscreenBtn">Toggle fullscreen</button><button
             class="secondary danger" id="resetBtn">Reset CTF session</button>

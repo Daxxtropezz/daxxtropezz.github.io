@@ -151,29 +151,22 @@ body[data-wallpaper=forest] {
     background: #ffffff1b;
 }
 
-.desktop-power-actions {
-    display: flex;
-    align-items: center;
-    gap: 2px;
+.menu-bar .desktop-power-menu {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    padding: 4px;
     flex: none;
 }
 
-.desktop-power-actions button {
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    padding: 4px;
-}
-
-.desktop-power-actions svg {
-    display: block;
+.desktop-power-menu svg {
     width: 15px;
     height: 15px;
 }
 
-#shutdownDesktopBtn:hover {
-    color: #ffb2b2;
+.desktop-power-menu[aria-expanded="true"] {
+    background: #ffffff1b;
 }
 
 .brand {
@@ -961,6 +954,47 @@ select {
 .setting-row select {
     width: auto;
     margin: 0;
+}
+
+/* Wallpaper picker uses the shared desktop context menu. */
+.wallpaper-picker {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+    width: min(170px, 55%);
+    padding: 9px 11px;
+    border: 1px solid #cfe6ff30;
+    border-radius: 9px;
+    background: #101d2e;
+    color: #edf5ff;
+    font-size: 12px;
+    text-align: left;
+}
+
+.wallpaper-picker span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wallpaper-picker svg {
+    width: 15px;
+    height: 15px;
+    flex: none;
+    color: #a8c9e6;
+    transition: transform .15s;
+}
+
+.wallpaper-picker:hover,
+.wallpaper-picker[aria-expanded="true"] {
+    border-color: #92ccff80;
+    background: #203147;
+}
+
+.wallpaper-picker[aria-expanded="true"] svg {
+    transform: rotate(180deg);
 }
 
 .settings-body > .secondary {
